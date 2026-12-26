@@ -440,6 +440,11 @@ Sensitive data includes:
 
 Do not rely exclusively on frontend restrictions.
 
+Implementation notes (security review, part a):
+- Per-account lockout: repeated failed logins lock the account for a period (5 failures per 15 minutes); there is no per-IP limit (finding F1, decision deferred to the production environment).
+- The refresh token is stored only as a hash and sent in a cookie that is `HttpOnly`, `SameSite=Strict`, `Secure` (off in the local profile) and scoped to the path `/api/v1/auth/`.
+- On every request the user's roles and active state are reloaded from the database; the roles claim in the access token is not used for authorization.
+
 Use HTTPS in deployed environments and secure secret management.
 
 ## 11. Historical Data and Versioning
@@ -493,6 +498,9 @@ Logging policy (Step 52, AUD U1-U4):
 - Known limits: the constraint's name comes from Hibernate, so a refused write that does not pass through Hibernate (for example from `JdbcTemplate`, unused in the main code today) logs `constraint null`; the PostgreSQL driver could name it, if such a path appears. The Hibernate category is off everywhere, also for connection errors and outside requests (startup, scheduled jobs); in requests our handler logs those with the stack trace, and outside requests whoever calls (for example Spring's scheduler) logs the exception.
 - The database server's own log can still contain refused values; that is a matter for its configuration in operation (Step 57).
 - Failed logins stay at INFO with the user's ID (an unknown email without the address).
+- The policy also applies to the nginx access log, which today logs `$request` and `$http_referer` (search terms with names and emails). It is not yet enforced there (security review C-2, follow-up ticket).
+
+The backend has no request body limit of its own; nginx enforces 1 MB (security review D-3, F-8).
 
 Metrics and distributed tracing can be added when deployment and operational requirements are known.
 

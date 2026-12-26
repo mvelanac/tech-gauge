@@ -53,7 +53,7 @@ Responsibilities:
 - Monitor interview progress.
 - View authorized interview results and reports.
 
-HR users should not automatically have access to confidential technical answers or private interviewer notes.
+HR users have no access to expected answers, evaluation rubrics or interview content. HR does read the interviewers' submitted evaluations, including their question notes; an interviewer's drafts are private to that interviewer.
 
 ### 3.2 Interviewer
 

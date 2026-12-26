@@ -116,7 +116,7 @@ Names and descriptions are trimmed; codes are not and must match their pattern e
 
 ### Request ID
 
-Every response carries an `X-Request-Id` header (Step 48, AUD A5). A request may send its own, for example from a proxy; it is kept only when it matches `[A-Za-z0-9._-]{1,64}`, otherwise a new UUID replaces it, so that callers cannot write text of their choice into the logs. The same ID is in every log line of the request and in the audit entries the request writes, also for refused requests (401, 403).
+Every response carries an `X-Request-Id` header (Step 48, AUD A5). A request may send its own, for example from a proxy; it is kept only when it matches `[A-Za-z0-9._-]{1,64}`, otherwise a new UUID replaces it, so that callers cannot write text of their choice into the logs. The same ID is in every log line of the request and in the audit entries the request writes. Refused requests (401, 403) write no audit entries; their request ID is in the log lines and the response header only.
 
 ## 4. HTTP Method Conventions
 
@@ -433,7 +433,7 @@ Implemented (Step 34, HR only; S1-S8 in `backlog.md` under EVA): `GET /interview
 - `evaluations`: the submitted ones in full, with the interviewer's own `overallScore` and, since Step 39, the `questions` with their marks (since Step 41 their scores give the competency scores).
 - `competencies`: in the interview's order, the copied name, weight, mandatory flag and minimum score, each interviewer's `scores`, the mean `combinedScore`, `interviewersDisagree` (2 or more apart), `thresholdMet` (null without a threshold) and `interviewersBelowMinimum`.
 - `overallScore` (from the unrounded means), `mandatoryThresholdsMet` (reported apart from the overall score), and `complete` (false while some interviewers have not submitted: the results are provisional). Scores have two decimals, half up; null without a submitted evaluation.
-- Unknown interview: 404. Users without HR get 403, also when they interview for it; a user with both roles has HR's access. Recommendations are listed per evaluation and never combined; nothing here is a hiring decision.
+- Unknown interview: 404. Users without HR get 403, also when they interview for it; a user with both roles has HR's access. Decided 2026-12-26, not yet implemented (see `security-review.md`, C-1): when an HR user is also an assigned interviewer of the interview, this view and the report show no other interviewer's evaluation until that user has submitted their own. Recommendations are listed per evaluation and never combined; nothing here is a hiring decision.
 - `thresholdMet` is checked on the exact mean: a mean just under the minimum is not met even when `combinedScore` displays as the minimum.
 
 Submitted evaluations cannot be changed. Corrections, if introduced, must be auditable (deferred to the audit chapter).
@@ -556,14 +556,18 @@ Initial authorization matrix:
 | Engineering roles | Read | Read | Manage | Read |
 | Templates | Select/use | Read assigned template | Manage | Read as needed |
 | Interviews | Manage, including assigning hiring managers | Assigned interviews | No default access | Only through the reports of assigned interviews (Step 43) |
-| Evaluations | Authorized summary | Create own | No default access | Authorized read |
+| Evaluations | Reads the submitted evaluations in full, including question notes (never drafts) | Create own | No default access | Authorized read |
 | Reports | Any interview's report (Step 43), with the hiring decision (Step 46) | No access (Step 43) | No access | The reports of the interviews they are assigned to (Step 43); records the final hiring decision of those interviews (Step 46) |
 | Users | No default access | No default access | Manage | No default access |
 | Audit log | No access | No access | Read (Step 50) | No access |
 
 Public without login (Step 52, AUD U5, U6): `GET /actuator/health`, `/actuator/health/liveness` (the application itself) and `/actuator/health/readiness` (it can serve requests, including the database: 503 without it). Each answers with `status` only, never details or components, also to technical administrators. No other Actuator endpoint is exposed.
 
-This is an initial proposal. Fine-grained permissions and organizational rules must be finalized before implementation.
+The matrix is implemented and checked by the security review (`security-review.md`, part b). Two rows are implemented more restrictively than the matrix says:
+- Candidates: only HR reads candidate data; interviewers and hiring managers see a candidate's name only.
+- Templates: only TECHNICAL_ADMIN reads templates; HR gets only the option list (id, name, duration, version), and interviewers and hiring managers have no template access (interviewers use the interview's snapshot).
+
+A TECHNICAL_ADMIN is a fully trusted role: it can grant itself roles and reset any user's password. Both operations are audited (`USER_ROLES_CHANGED`, `USER_PASSWORD_RESET`), and the audit log is the compensating control (accepted, `security-review.md`, B-4).
 
 Do not assume that every user with a role automatically has access to every record in that module.
 
